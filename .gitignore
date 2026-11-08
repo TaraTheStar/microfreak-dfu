@@ -1,0 +1,15 @@
+# local environment
+venv/
+session.md
+re-tools/
+__pycache__/
+*.pyc
+
+# Arturia's proprietary files: installers, firmware packages, manuals.
+# Get the .mff from https://www.arturia.com/support/downloads-manuals/product/microfreak
+# or extract it from the MIDI Control Center installer (see README).
+*.exe
+*.pkg
+*.mff
+*.pdf
+extract/

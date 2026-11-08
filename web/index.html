@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MicroFreak firmware updater</title>
+<meta name="description" content="Update an Arturia MicroFreak's firmware from the browser over WebUSB. Runs entirely on your machine; nothing is uploaded.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230f1c1f'/><path d='M16 4 L18.4 13.6 L28 16 L18.4 18.4 L16 28 L13.6 18.4 L4 16 L13.6 13.6 Z' fill='%23c9a55c'/></svg>">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500&family=JetBrains+Mono:wght@400;500&display=swap');
+
+/* Suite palette: paper and gold are shared; this project's hue is 190 (teal). */
+:root{
+  --bg:#0f1c1f; --bg-side:#13262a; --code-bg:#172c31; --line:#24393e;
+  --fg:#e1ecee; --fg-dim:#91a7ab; --accent:#9fd0d8; --gold:#c9a55c;
+  --ok:#9fd8b0; --warn:#e0c070; --bad:#e09a9a;
+  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='280' height='280'><g fill='%23a8d4da'><circle cx='24' cy='41' r='1' opacity='.24'/><circle cx='131' cy='19' r='.8' opacity='.18'/><circle cx='217' cy='70' r='1.1' opacity='.22'/><circle cx='75' cy='112' r='.7' opacity='.16'/><circle cx='183' cy='151' r='1' opacity='.2'/><circle cx='39' cy='203' r='.9' opacity='.18'/><circle cx='249' cy='222' r='.8' opacity='.22'/><circle cx='121' cy='258' r='1' opacity='.16'/></g></svg>");
+}
+@media (prefers-color-scheme:light){
+  :root{
+    --bg:#f9f5ec; --bg-side:#efeadf; --code-bg:#f2ede4; --line:#ddd6ca;
+    --fg:#1a2426; --fg-dim:#667a7e; --accent:#29595f; --gold:#6f5520;
+    --ok:#2f6b45; --warn:#7a5a12; --bad:#8c3a3a;
+    --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g'><feTurbulence baseFrequency='0.85' numOctaves='1' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.10 0 0 0 0 0.12 0 0 0 0 0.13 0 0 0 0.06 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg) var(--grain);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:46rem;margin:0 auto;padding:3.5rem 1.5rem 5rem}
+header{text-align:center;margin-bottom:2.6rem}
+.star{display:block;margin:0 auto .9rem;width:40px;height:40px}
+h1{font-family:Lora,Georgia,serif;font-weight:600;font-size:2.2rem;letter-spacing:-.02em;color:var(--accent);margin:0}
+.epigraph{font-family:Lora,Georgia,serif;font-style:italic;color:var(--fg-dim);max-width:32rem;margin:1rem auto 0;line-height:1.7}
+h2{font-family:Lora,Georgia,serif;font-weight:600;font-size:.85rem;text-transform:uppercase;letter-spacing:.18em;color:var(--fg-dim);margin:0 0 1rem;padding-bottom:.5rem;border-bottom:1px solid var(--line)}
+section{background:var(--bg-side);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:1.1rem 1.3rem;margin:0 0 1.2rem}
+section.disabled{opacity:.55}
+section h2{border:0;padding:0;margin-bottom:.7rem}
+section h2 .n{display:inline-block;width:1.6em;color:var(--gold)}
+p{margin:.4rem 0 .8rem}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:.84rem}
+pre{background:var(--code-bg);border:1px solid var(--line);border-radius:6px;padding:.7rem .9rem;overflow:auto;margin:.6rem 0}
+button{font:inherit;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.86rem;background:transparent;color:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:.45rem .9rem;cursor:pointer;margin:.2rem .4rem .2rem 0}
+button:hover:not(:disabled){background:var(--accent);color:var(--bg)}
+button:disabled{opacity:.4;cursor:default}
+button.danger{color:var(--gold);border-color:var(--gold)}
+button.danger:hover:not(:disabled){background:var(--gold);color:var(--bg)}
+input[type=file]{font:inherit;color:var(--fg-dim)}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:.15rem 1rem;margin:.5rem 0}
+.kv dt{color:var(--fg-dim)}
+.kv dd{margin:0}
+.ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+.drop{border:1px dashed var(--line);border-radius:6px;padding:1rem;text-align:center;color:var(--fg-dim)}
+.drop.over{border-color:var(--accent);color:var(--accent)}
+table{border-collapse:collapse;width:100%;margin:.5rem 0}
+td,th{text-align:left;padding:.25rem .5rem;border-bottom:1px solid var(--line)}
+th{color:var(--fg-dim);font-weight:500}
+progress{width:100%;height:.6rem;accent-color:var(--accent)}
+#log{max-height:16rem;white-space:pre-wrap;color:var(--fg-dim)}
+label.confirm{display:block;margin:.6rem 0}
+hr{border:0;text-align:center;margin:2.4rem 0}
+hr::after{content:"☾ ✶ ☽";color:var(--fg-dim);font-size:.85rem;letter-spacing:.8em;padding-left:.8em}
+footer{text-align:center;color:var(--fg-dim);font-size:.88rem}
+footer a{color:var(--fg-dim)} footer a:hover{color:var(--accent)}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header>
+  <svg class="star" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1 L18.7 13.3 L31 16 L18.7 18.7 L16 31 L13.3 18.7 L1 16 L13.3 13.3 Z" fill="var(--gold)"/></svg>
+  <h1>MicroFreak firmware updater</h1>
+  <p class="epigraph">The same USB DFU exchange Arturia's MIDI Control Center performs, done from a
+  browser tab. Nothing leaves your machine: the firmware file is read locally and written straight to the synth.</p>
+</header>
+
+<section id="s-support">
+  <h2><span class="n">0</span>Requirements</h2>
+  <div id="support"></div>
+  <details>
+    <summary>Linux: let your user open the synth over USB</summary>
+    <p>Chromium opens the device node directly, so it needs read/write access. Add a udev rule, reload, then replug the synth:</p>
+<pre>echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="1c75", ATTR{idProduct}=="0601", MODE="0660", GROUP="plugdev", TAG+="uaccess"' \
+  | sudo tee /etc/udev/rules.d/70-arturia-microfreak.rules
+sudo udevadm control --reload &amp;&amp; sudo udevadm trigger</pre>
+  </details>
+</section>
+
+<section id="s-file">
+  <h2><span class="n">1</span>Firmware package</h2>
+  <p>Download the latest package straight from Arturia's file server, then drop it below:
+  <a id="dl" href="https://downloads.arturia.com/products/microfreak/firmware/MicroFreak_Firmware_Update_5_0_0_2084.mff" download rel="noopener">MicroFreak_Firmware_Update_5_0_0_2084.mff</a>
+  <span class="mono" style="color:var(--fg-dim)">(920 KB)</span>. Other versions are on
+  <a href="https://www.arturia.com/support/downloads-manuals/product/microfreak" rel="noopener">Arturia's MicroFreak downloads page</a>.
+  Arturia's server does not allow pages to read the file directly, so this is a download, not a fetch.
+  The page checks the file's SHA-256 against the release it knows, then lists what it will write before anything happens.</p>
+  <div class="drop" id="drop">drop the .mff here, or <input type="file" id="file" accept=".mff,.zip,application/zip"></div>
+  <div id="plan"></div>
+</section>
+
+<section id="s-device" class="disabled">
+  <h2><span class="n">2</span>Synth</h2>
+  <p>Connect the MicroFreak over USB and choose it in the browser's device picker.</p>
+  <button id="connect" disabled>Connect to MicroFreak</button>
+  <div id="device"></div>
+</section>
+
+<section id="s-flash" class="disabled">
+  <h2><span class="n">3</span>Flash</h2>
+  <p>The synth is switched into its bootloader, every image in the package is written in the same order MIDI Control Center uses, then it is told to reboot. Expect two to three minutes. Keep the cable in and this tab open.</p>
+  <label class="confirm"><input type="checkbox" id="ack"> I understand this rewrites the synth's firmware and that an interrupted update leaves it in bootloader mode until the update is rerun.</label>
+  <button id="flash" class="danger" disabled>Flash firmware</button>
+  <button id="leave" disabled>Reboot synth (leave bootloader)</button>
+  <div id="progress"></div>
+</section>
+
+<section id="s-log">
+  <h2>Log</h2>
+  <pre id="log" class="mono"></pre>
+</section>
+
+<hr>
+<footer>
+  <a href="https://github.com/TaraTheStar/microfreak-dfu">source &amp; protocol notes</a>
+  · <a href="https://tarathestar.github.io/">tarathestar.github.io</a>
+</footer>
+</main>
+
+<script>
+'use strict';
+// ---------------------------------------------------------------- constants
+const VID = 0x1c75, PID = 0x0601;
+const DFU_DNLOAD = 1, DFU_GETSTATUS = 3, DFU_CLRSTATUS = 4;
+const ART_ENTER_DFU = 0xF2, ART_LEAVE_DFU = 0xF3, ART_SELECT_IMAGE = 0xF4;
+const STATES = ['appIDLE','appDETACH','dfuIDLE','dfuDNLOAD-SYNC','dfuDNBUSY','dfuDNLOAD-IDLE',
+  'dfuMANIFEST-SYNC','dfuMANIFEST','dfuMANIFEST-WAIT-RESET','dfuUPLOAD-IDLE','dfuERROR'];
+const STATUSES = ['OK','errTARGET','errFILE','errWRITE','errERASE','errCHECK_ERASED','errPROG','errVERIFY',
+  'errADDRESS','errNOTDONE','errFIRMWARE','errVENDOR','errUSBR','errPOR','errUNKNOWN','errSTALLEDPKT'];
+const ST_DNBUSY = 4, ST_ERROR = 10;
+const DEFAULT_XFER = 64;
+// Arturia releases this page knows, keyed by SHA-256 of the .mff.  A match means the
+// download is intact; a miss is only a note, since older or newer packages are valid too.
+const KNOWN = {
+  'c2b405e3c8565b7b73b4dd06522559458190082a8ba633cc5f1bcc43dc64332c': '5.0.0.2084',
+};
+
+const $ = id => document.getElementById(id);
+const logEl = $('log');
+function log(msg, cls) {
+  const t = new Date().toLocaleTimeString();
+  const line = document.createElement('span');
+  if (cls) line.className = cls;
+  line.textContent = `[${t}] ${msg}\n`;
+  logEl.appendChild(line);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const hex = n => '0x' + n.toString(16).padStart(2, '0');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------------------------------------------------------------- state
+let pkg = null;        // {version, images:[{num,name,data}]}
+let device = null;     // USBDevice
+let busy = false;
+
+function setEnabled() {
+  $('s-device').classList.toggle('disabled', !pkg);
+  $('connect').disabled = !pkg || busy || !navigator.usb;
+  const ready = pkg && device;
+  $('s-flash').classList.toggle('disabled', !ready);
+  $('flash').disabled = !ready || busy || !$('ack').checked;
+  $('leave').disabled = !device || busy;
+}
+$('ack').addEventListener('change', setEnabled);
+window.addEventListener('beforeunload', e => { if (busy) { e.preventDefault(); e.returnValue = ''; } });
+
+// ---------------------------------------------------------------- support check
+(function support() {
+  const el = $('support');
+  const ua = navigator.userAgent;
+  const items = [];
+  if (!navigator.usb) {
+    items.push(`<p class="bad">This browser has no WebUSB. Use Chromium, Chrome, Edge or Brave. Firefox and Safari do not implement it.</p>`);
+  } else {
+    items.push(`<p class="ok">WebUSB is available.</p>`);
+  }
+  if (!window.isSecureContext) items.push(`<p class="bad">Not a secure context; WebUSB needs https:// or localhost.</p>`);
+  if (!('DecompressionStream' in window)) items.push(`<p class="warn">No DecompressionStream; only stored (uncompressed) .mff packages can be read, which is what Arturia ships.</p>`);
+  if (/Windows/.test(ua)) items.push(`<p class="warn">On Windows the synth's DFU interface has no driver bound, so the browser cannot open it without WinUSB (Zadig). You already have MIDI Control Center there; use it.</p>`);
+  el.innerHTML = items.join('');
+})();
+
+// ---------------------------------------------------------------- .mff parsing (ZIP, in memory)
+async function parseMff(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  // End of central directory
+  let eocd = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('not a ZIP file (no end-of-central-directory record)');
+  const count = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const entries = new Map();
+  const td = new TextDecoder();
+  for (let k = 0; k < count; k++) {
+    if (dv.getUint32(off, true) !== 0x02014b50) throw new Error('bad central directory');
+    const method = dv.getUint16(off + 10, true);
+    const csize = dv.getUint32(off + 20, true), usize = dv.getUint32(off + 24, true);
+    const nlen = dv.getUint16(off + 28, true), xlen = dv.getUint16(off + 30, true), clen = dv.getUint16(off + 32, true);
+    const lho = dv.getUint32(off + 42, true);
+    const name = td.decode(u8.subarray(off + 46, off + 46 + nlen));
+    entries.set(name, { method, csize, usize, lho });
+    off += 46 + nlen + xlen + clen;
+  }
+  async function read(name) {
+    const e = entries.get(name);
+    if (!e) throw new Error(`missing member ${name}`);
+    if (dv.getUint32(e.lho, true) !== 0x04034b50) throw new Error('bad local header');
+    const nlen = dv.getUint16(e.lho + 26, true), xlen = dv.getUint16(e.lho + 28, true);
+    const start = e.lho + 30 + nlen + xlen;
+    const raw = u8.slice(start, start + e.csize);
+    if (e.method === 0) return raw;
+    if (e.method === 8) {
+      const ds = new DecompressionStream('deflate-raw');
+      const out = await new Response(new Blob([raw]).stream().pipeThrough(ds)).arrayBuffer();
+      return new Uint8Array(out);
+    }
+    throw new Error(`unsupported ZIP method ${e.method}`);
+  }
+  const info = JSON.parse(td.decode(await read('info.json')));
+  const images = [];
+  for (const im of info.images || []) {
+    const name = String(im.file_name);
+    if (name.includes('/') || name.startsWith('.')) throw new Error(`refusing odd member name ${name}`);
+    images.push({ num: Number(im.image_num), name, data: await read(name) });
+  }
+  if (!images.length) throw new Error('info.json lists no images');
+  return { version: String(info.version_number || '?'), images };
+}
+
+async function loadFile(file) {
+  try {
+    const buf = await file.arrayBuffer();
+    pkg = await parseMff(buf);
+    const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf)), b => b.toString(16).padStart(2, '0')).join('');
+    const known = KNOWN[sha];
+    const check = known
+      ? `<p class="ok">SHA-256 matches Arturia's ${esc(known)} release.</p>`
+      : `<p class="warn">SHA-256 <span class="mono">${sha.slice(0, 16)}…</span> is not a release this page knows. Fine for other versions; make sure it came from Arturia.</p>`;
+    const rows = pkg.images.map(im => `<tr><td class="mono">${im.num}</td><td class="mono">${esc(im.name)}</td><td class="mono">${im.data.length.toLocaleString()}</td></tr>`).join('');
+    $('plan').innerHTML = `${check}<p class="ok">Package version <strong>${esc(pkg.version)}</strong>. Images in write order, which is the order Arturia lists them in the package and the order MIDI Control Center writes them; it is kept on purpose:</p>
+      <table><tr><th>image</th><th>file</th><th>bytes</th></tr>${rows}</table>`;
+    log(`loaded ${file.name}: version ${pkg.version}, ${pkg.images.length} images, sha256 ${sha}${known ? ' (known release)' : ''}`);
+  } catch (e) {
+    pkg = null;
+    $('plan').innerHTML = `<p class="bad">${esc(e.message)}</p>`;
+    log(`package error: ${e.message}`, 'bad');
+  }
+  setEnabled();
+}
+$('file').addEventListener('change', e => e.target.files[0] && loadFile(e.target.files[0]));
+const drop = $('drop');
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+
+// ---------------------------------------------------------------- USB helpers
+function dfuInterface(dev) {
+  const cfg = dev.configuration || dev.configurations[0];
+  for (const intf of cfg.interfaces) {
+    const alt = intf.alternates[0];
+    if (alt.interfaceClass === 0xFE && alt.interfaceSubclass === 0x01) return intf.interfaceNumber;
+  }
+  return null;
+}
+// The synth reports bInterfaceProtocol 2 in both modes, so mode is told by whether the
+// USB-MIDI (class 1) interfaces are present: they are in normal operation, not in DFU mode.
+function inDfuMode(dev) {
+  const cfg = dev.configuration || dev.configurations[0];
+  return !cfg.interfaces.some(i => i.alternates[0].interfaceClass === 0x01);
+}
+
+async function openDevice(dev) {
+  await dev.open();
+  if (dev.configuration === null) await dev.selectConfiguration(1);
+  const ifnum = dfuInterface(dev);
+  if (ifnum === null) throw new Error('no DFU interface (class 0xFE/0x01) on this device');
+  await dev.claimInterface(ifnum);
+  return ifnum;
+}
+async function closeDevice(dev) {
+  try { await dev.close(); } catch (_) {}
+}
+
+// Read wTransferSize from the DFU functional descriptor via a standard GET_DESCRIPTOR
+// (WebUSB does not expose class-specific descriptors directly).  Falls back to 64,
+// which is what the MicroFreak bootloader advertises.
+async function readTransferSize(dev) {
+  try {
+    const head = await dev.controlTransferIn({ requestType: 'standard', recipient: 'device', request: 6, value: 0x0200, index: 0 }, 9);
+    const total = head.data.getUint16(2, true);
+    const full = await dev.controlTransferIn({ requestType: 'standard', recipient: 'device', request: 6, value: 0x0200, index: 0 }, total);
+    const b = new Uint8Array(full.data.buffer, full.data.byteOffset, full.data.byteLength);
+    let i = 0, inDfu = false;
+    while (i + 2 <= b.length && b[i] > 0) {
+      const len = b[i], type = b[i + 1];
+      if (type === 4) inDfu = (b[i + 5] === 0xFE && b[i + 6] === 0x01);
+      if (type === 0x21 && inDfu && len >= 7) {
+        const xfer = b[i + 5] | (b[i + 6] << 8);
+        log(`DFU functional descriptor: bmAttributes ${hex(b[i + 2])}, wTransferSize ${xfer}, DFU ${(b[i + 8]).toString(16)}.${(b[i + 7]).toString(16).padStart(2, '0')}`);
+        return xfer;
+      }
+      i += len;
+    }
+  } catch (e) {
+    log(`could not read the DFU functional descriptor (${e.message}); using ${DEFAULT_XFER}`, 'warn');
+  }
+  return DEFAULT_XFER;
+}
+
+async function getStatus(dev, ifnum) {
+  const r = await dev.controlTransferIn({ requestType: 'class', recipient: 'interface', request: DFU_GETSTATUS, value: 0, index: ifnum }, 6);
+  if (r.status !== 'ok' || r.data.byteLength !== 6) throw new Error(`GETSTATUS failed (${r.status})`);
+  const d = new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
+  return { status: d[0], poll: d[1] | (d[2] << 8) | (d[3] << 16), state: d[4] };
+}
+const fmtStatus = s => `status=${STATUSES[s.status] ?? hex(s.status)} state=${STATES[s.state] ?? hex(s.state)}`;
+
+async function classOut(dev, request, value, ifnum, data) {
+  const r = await dev.controlTransferOut({ requestType: 'class', recipient: 'interface', request, value, index: ifnum }, data);
+  if (r.status !== 'ok') throw new Error(`control transfer ${hex(request)} failed (${r.status})`);
+  return r.bytesWritten;
+}
+
+// Wait for a MicroFreak we already have permission for to (re)appear in the given mode.
+async function waitForDevice(wantDfu, timeoutMs) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeoutMs) {
+    const devs = await navigator.usb.getDevices();
+    const d = devs.find(x => x.vendorId === VID && x.productId === PID && inDfuMode(x) === wantDfu);
+    if (d) return d;
+    await sleep(500);
+  }
+  return null;
+}
+
+function showDevice(dev) {
+  const mode = inDfuMode(dev) ? 'DFU (bootloader)' : 'normal operation';
+  const ifs = (dev.configuration || dev.configurations[0]).interfaces.map(i => {
+    const a = i.alternates[0];
+    return `<tr><td class="mono">${i.interfaceNumber}</td><td class="mono">${hex(a.interfaceClass)} / ${hex(a.interfaceSubclass)} / ${hex(a.interfaceProtocol)}</td></tr>`;
+  }).join('');
+  $('device').innerHTML = `<dl class="kv">
+    <dt>product</dt><dd>${esc(dev.manufacturerName ?? '')} ${esc(dev.productName ?? '')}</dd>
+    <dt>serial</dt><dd class="mono">${esc(dev.serialNumber ?? '-')}</dd>
+    <dt>mode</dt><dd class="${inDfuMode(dev) ? 'warn' : 'ok'}">${mode}</dd>
+    </dl><table><tr><th>interface</th><th>class / subclass / protocol</th></tr>${ifs}</table>`;
+}
+
+// ---------------------------------------------------------------- connect
+$('connect').addEventListener('click', async () => {
+  try {
+    const d = await navigator.usb.requestDevice({ filters: [{ vendorId: VID, productId: PID }] });
+    device = d;
+    showDevice(d);
+    log(`connected: ${d.productName} (${inDfuMode(d) ? 'DFU mode' : 'normal mode'})`);
+  } catch (e) {
+    log(`connect: ${e.message}`, 'warn');
+  }
+  setEnabled();
+});
+navigator.usb && navigator.usb.addEventListener('disconnect', e => {
+  if (device && e.device === device) log('synth disconnected from USB');
+});
+
+// ---------------------------------------------------------------- flash
+function progress(label, done, total) {
+  const pct = total ? (100 * done / total) : 0;
+  $('progress').innerHTML = `<p class="mono">${esc(label)}</p><progress max="100" value="${pct.toFixed(1)}"></progress><p class="mono">${done.toLocaleString()} / ${total.toLocaleString()} bytes (${pct.toFixed(1)}%)</p>`;
+}
+
+async function settle(dev, ifnum) {
+  let s = await getStatus(dev, ifnum);
+  while (s.state === ST_DNBUSY) {
+    await sleep(s.poll ? Math.min(s.poll, 2000) : 5);
+    s = await getStatus(dev, ifnum);
+  }
+  if (s.state === ST_ERROR || s.status !== 0) throw new Error(`device reported ${fmtStatus(s)}`);
+  return s;
+}
+
+async function downloadImage(dev, ifnum, xfer, im) {
+  log(`image ${im.num}: ${im.name} (${im.data.length} bytes), block size ${xfer}`);
+  await classOut(dev, ART_SELECT_IMAGE, im.num, ifnum);
+  let block = 0, sent = 0;
+  const t0 = Date.now();
+  while (sent < im.data.length) {
+    const chunk = im.data.subarray(sent, sent + xfer);
+    const n = await classOut(dev, DFU_DNLOAD, block, ifnum, chunk);
+    if (n !== chunk.length) throw new Error(`short DNLOAD at block ${block}: ${n}/${chunk.length}`);
+    await settle(dev, ifnum);
+    sent += chunk.length; block++;
+    if (block % 8 === 0 || sent === im.data.length) progress(`image ${im.num}: ${im.name}`, sent, im.data.length);
+  }
+  await classOut(dev, DFU_DNLOAD, block, ifnum, new Uint8Array(0));
+  const s = await getStatus(dev, ifnum);
+  log(`  done in ${((Date.now() - t0) / 1000).toFixed(1)}s, ${fmtStatus(s)}`);
+  if (s.state === ST_ERROR || s.status !== 0) throw new Error(`after image end: ${fmtStatus(s)}`);
+}
+
+async function enterDfu(dev) {
+  const ifnum = await openDevice(dev);
+  log(`sending ENTER-DFU (0xF2) to interface ${ifnum}`);
+  try { await classOut(dev, ART_ENTER_DFU, 0, ifnum); } catch (e) { log(`enter-dfu transfer ended with: ${e.message} (disconnect expected)`, 'warn'); }
+  await closeDevice(dev);
+  log('waiting for the synth to re-enumerate as "MicroFreak Firmware Updater" ...');
+  const d = await waitForDevice(true, 30000);
+  if (!d) throw new Error('synth did not reappear in DFU mode within 30 s. Press "Connect" and pick it again if the picker shows "MicroFreak Firmware Updater".');
+  return d;
+}
+
+async function leaveDfu(dev) {
+  const ifnum = await openDevice(dev);
+  log(`sending LEAVE-DFU (0xF3) to interface ${ifnum}; the synth reboots`);
+  await classOut(dev, ART_LEAVE_DFU, 0, ifnum);
+  try { log('  ' + fmtStatus(await getStatus(dev, ifnum))); } catch (_) {}
+  await closeDevice(dev);
+  log('waiting for the synth to come back in normal mode ...');
+  let d = await waitForDevice(false, 20000);
+  if (!d) {
+    // The synth normally reboots by itself after answering dfuMANIFEST-WAIT-RESET.  If it is
+    // still sitting in the bootloader, a USB port reset gets it out, which is what MCC does.
+    const stuck = await waitForDevice(true, 1000);
+    if (stuck) {
+      log('still in bootloader mode; issuing a USB reset', 'warn');
+      try { await stuck.open(); await stuck.reset(); } catch (e) { log(`reset: ${e.message} (disconnect expected)`, 'warn'); }
+      await closeDevice(stuck);
+      d = await waitForDevice(false, 20000);
+    }
+  }
+  if (d) { device = d; showDevice(d); log('synth is back in normal mode', 'ok'); }
+  else log('synth has not reappeared yet; if it stays in bootloader mode, power-cycle it', 'warn');
+}
+
+$('flash').addEventListener('click', async () => {
+  if (!pkg || !device || busy) return;
+  busy = true; setEnabled();
+  try {
+    let dev = device;
+    if (!inDfuMode(dev)) dev = await enterDfu(dev);
+    device = dev; showDevice(dev);
+    const ifnum = await openDevice(dev);
+    const xfer = await readTransferSize(dev);
+    let s = await getStatus(dev, ifnum);
+    log(`initial ${fmtStatus(s)}`);
+    if (s.state === ST_ERROR) {
+      await classOut(dev, DFU_CLRSTATUS, 0, ifnum);
+      log(`cleared error: ${fmtStatus(await getStatus(dev, ifnum))}`);
+    }
+    for (const im of pkg.images) await downloadImage(dev, ifnum, xfer, im);
+    await closeDevice(dev);
+    await leaveDfu(dev);
+    log(`firmware ${pkg.version} written and synth rebooted`, 'ok');
+    $('progress').innerHTML += `<p class="ok">Update finished. Check the version on the synth.</p>`;
+  } catch (e) {
+    log(`FAILED: ${e.message}`, 'bad');
+    $('progress').innerHTML += `<p class="bad">${esc(e.message)}. The synth stays in bootloader mode; fix the cause and press Flash again, or use "Reboot synth".</p>`;
+    if (device) await closeDevice(device);
+  } finally {
+    busy = false; setEnabled();
+  }
+});
+
+$('leave').addEventListener('click', async () => {
+  if (!device || busy) return;
+  busy = true; setEnabled();
+  try {
+    if (!inDfuMode(device)) { log('synth is already in normal mode'); }
+    else await leaveDfu(device);
+  } catch (e) {
+    log(`leave-dfu: ${e.message}`, 'bad');
+    if (device) await closeDevice(device);
+  } finally { busy = false; setEnabled(); }
+});
+
+setEnabled();
+</script>
+</body>
+</html>
