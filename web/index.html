@@ -5,21 +5,22 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MicroFreak firmware updater</title>
 <meta name="description" content="Update an Arturia MicroFreak's firmware from the browser over WebUSB. Runs entirely on your machine; nothing is uploaded.">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230f1c1f'/><path d='M16 4 L18.4 13.6 L28 16 L18.4 18.4 L16 28 L13.6 18.4 L4 16 L13.6 13.6 Z' fill='%23c9a55c'/></svg>">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2317101e'/><path d='M16 4 L18.4 13.6 L28 16 L18.4 18.4 L16 28 L13.6 18.4 L4 16 L13.6 13.6 Z' fill='%23c9a55c'/></svg>">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500&family=JetBrains+Mono:wght@400;500&display=swap');
 
-/* Suite palette: paper and gold are shared; this project's hue is 190 (teal). */
+/* Suite palette: paper and gold are shared; the ground is the suite's lavender (270);
+   the accent is teal (192), the music family's. */
 :root{
-  --bg:#0f1c1f; --bg-side:#13262a; --code-bg:#172c31; --line:#24393e;
-  --fg:#e1ecee; --fg-dim:#91a7ab; --accent:#9fd0d8; --gold:#c9a55c;
+  --bg: hsl(270 30% 9%); --bg-side: hsl(270 26% 11.5%); --code-bg: hsl(270 24% 14%); --line: hsl(270 20% 22%);
+  --fg: hsl(270 18% 90%); --fg-dim: hsl(270 12% 66%); --accent: hsl(192 42% 77%); --gold:#c9a55c;
   --ok:#9fd8b0; --warn:#e0c070; --bad:#e09a9a;
-  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='280' height='280'><g fill='%23a8d4da'><circle cx='24' cy='41' r='1' opacity='.24'/><circle cx='131' cy='19' r='.8' opacity='.18'/><circle cx='217' cy='70' r='1.1' opacity='.22'/><circle cx='75' cy='112' r='.7' opacity='.16'/><circle cx='183' cy='151' r='1' opacity='.2'/><circle cx='39' cy='203' r='.9' opacity='.18'/><circle cx='249' cy='222' r='.8' opacity='.22'/><circle cx='121' cy='258' r='1' opacity='.16'/></g></svg>");
+  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='280' height='280'><g fill='%23c4a7e2'><circle cx='24' cy='41' r='1' opacity='.24'/><circle cx='131' cy='19' r='.8' opacity='.18'/><circle cx='217' cy='70' r='1.1' opacity='.22'/><circle cx='75' cy='112' r='.7' opacity='.16'/><circle cx='183' cy='151' r='1' opacity='.2'/><circle cx='39' cy='203' r='.9' opacity='.18'/><circle cx='249' cy='222' r='.8' opacity='.22'/><circle cx='121' cy='258' r='1' opacity='.16'/></g></svg>");
 }
 @media (prefers-color-scheme:light){
   :root{
     --bg:#f9f5ec; --bg-side:#efeadf; --code-bg:#f2ede4; --line:#ddd6ca;
-    --fg:#1a2426; --fg-dim:#667a7e; --accent:#29595f; --gold:#6f5520;
+    --fg: hsl(270 18% 13%); --fg-dim: hsl(270 8% 38%); --accent: hsl(192 38% 31%); --gold:#6f5520;
     --ok:#2f6b45; --warn:#7a5a12; --bad:#8c3a3a;
     --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g'><feTurbulence baseFrequency='0.85' numOctaves='1' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.10 0 0 0 0 0.12 0 0 0 0 0.13 0 0 0 0.06 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
   }
